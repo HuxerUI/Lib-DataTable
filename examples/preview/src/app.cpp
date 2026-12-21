@@ -1,3 +1,4 @@
+#include <array>
 #include <charconv>
 #include <memory>
 #include <string>
@@ -34,9 +35,18 @@ DataTableRowSource Rows(bool descending) {
   };
 }
 
+std::size_t Account(const DataTableCellContext& cell) {
+  return std::stoul(cell.id.row_id) - 1;
+}
+
 std::string Name(const Names& names, const DataTableCellContext& cell) {
   const auto found = names.find(cell.id.row_id);
-  return found == names.end() ? "Record " + cell.id.row_id : found->second;
+  if (found != names.end()) return found->second;
+  static constexpr std::array companies{"Northwind", "Orbit Labs", "Solace", "Fjord Studio", "Juniper", "Meridian",
+                                        "Cobalt", "Kindred", "Fable", "Summit", "Oak & Pine", "Nova Works"};
+  const auto id = Account(cell);
+  const auto branch = id / companies.size();
+  return companies[id % companies.size()] + (branch ? " " + std::to_string(branch + 1) : std::string{});
 }
 
 std::vector<DataTableColumn> Columns(std::shared_ptr<const Names> names) {
@@ -53,11 +63,20 @@ std::vector<DataTableColumn> Columns(std::shared_ptr<const Names> names) {
   });
   columns.push_back({
       .id = "name",
-      .header = "Name (editable)",
-      .width = {.initial = 136.0F, .min = 88.0F, .max = 280.0F},
+      .header = "Company",
+      .width = {.initial = 206.0F, .min = 88.0F, .max = 280.0F},
       .render_cell = [names](const DataTableCellContext& cell) -> DataTableCellContent {
         const std::string label = Name(*names, cell);
-        return {Text(label), label};
+        static const std::array colors{Color::Rgb(52, 96, 209), Color::Rgb(124, 77, 194), Color::Rgb(19, 137, 119),
+                                       Color::Rgb(221, 109, 56), Color::Rgb(43, 138, 188), Color::Rgb(194, 74, 119)};
+        const auto id = Account(cell);
+        const bool has_initial = !label.empty() && label.front() >= 'A' && label.front() <= 'Z';
+        const auto mark = Stack{Text(has_initial ? label.substr(0, 1) : "#")
+                                    .Style({Font::System(13).WithWeight(FontWeight::Bold), Color::White()})}
+                              .With(Frame{.width = 26, .height = 26}, CornerRadius(7), Background(colors[id % colors.size()]),
+                                    Align{HorizontalAlignment::Center, VerticalAlignment::Center});
+        return {Row{mark, Text(label).Style({Font::System(14).WithWeight(FontWeight::SemiBold)})}
+                    .With(Spacing(9), CrossAlign(CrossAxisAlignment::Center)), label};
       },
       .editor = DataTableEditor{
           .initial_text = [names](const DataTableCellContext& cell) { return Name(*names, cell); },
@@ -70,20 +89,52 @@ std::vector<DataTableColumn> Columns(std::shared_ptr<const Names> names) {
                 .OnSubmitted(edit.commit)
                 .With(
                     Padding(EdgeInsets{.top = 4.0F, .right = 8.0F, .bottom = 4.0F, .left = 8.0F}),
-                    Semantics{.label = "Name"},
+                    Semantics{.label = "Company"},
                     edit.focus_target
                 );
           },
       },
   });
 
-  for (std::size_t index = 2; index < column_count; ++index) {
-    const auto number = std::to_string(index - 1);
+  columns.push_back({
+      .id = "status",
+      .header = "Status",
+      .width = {.initial = 124.0F},
+      .render_cell = [](const DataTableCellContext& cell) -> DataTableCellContent {
+        const auto id = Account(cell);
+        const auto status = id % 7 == 3 ? 2 : id % 4 == 1 ? 1 : 0;
+        static constexpr std::array labels{"Active", "Trial", "Past due"};
+        static const std::array ink{Color::Rgb(8, 113, 83), Color::Rgb(51, 86, 190), Color::Rgb(166, 69, 19)};
+        static const std::array fill{Color::Rgb(215, 247, 231), Color::Rgb(227, 236, 255), Color::Rgb(255, 235, 214)};
+        return {Row{Text(labels[status]).Style({Font::System(13).WithWeight(FontWeight::SemiBold), ink[status]})
+                    .With(Padding(EdgeInsets::Symmetric(10, 4)), Background(fill[status]), CornerRadius(12))}, labels[status]};
+      },
+  });
+  for (std::size_t index = 3; index < column_count; ++index) {
+    static constexpr std::array fields{"Plan", "Seats", "Monthly bill", "Region"};
+    static constexpr std::array months{"Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"};
+    const auto month = index < 7 ? 0 : index - 7;
+    const auto header = index < 7 ? std::string(fields[index - 3]) :
+        std::string(months[11 - month % 12]) + " " + std::to_string(2026 - month / 12);
     columns.push_back({
-        .id = "field-" + number,
-        .header = "Field " + number,
-        .render_cell = [number](const DataTableCellContext& cell) -> DataTableCellContent {
-          const std::string label = cell.id.row_id + " / " + number;
+        .id = header,
+        .header = header,
+        .width = {.initial = index == 4 ? 84.0F : 126.0F},
+        .render_cell = [index](const DataTableCellContext& cell) -> DataTableCellContent {
+          static constexpr std::array plans{"Business", "Starter", "Pro"};
+          static constexpr std::array regions{"Americas", "Asia Pacific", "Europe", "Africa"};
+          static constexpr std::array rates{32, 8, 18};
+          const auto id = Account(cell);
+          const auto seats = 3 + (id * 37 + 61) % 89;
+          std::string label;
+          switch (index) {
+          case 3: label = plans[id % 3]; break;
+          case 4: label = std::to_string(seats); break;
+          case 6: label = regions[id % 4]; break;
+          default:
+            const auto count = index == 5 ? seats : 3 + (id * 37 + index * 13) % 89;
+            label = "$" + std::to_string(count * rates[id % 3]) + ".00";
+          }
           return {Text(label), label};
         },
     });
@@ -100,14 +151,14 @@ std::vector<DataTableColumn> Columns(std::shared_ptr<const Names> names) {
 
   return Column {
     Row {
-      Text("Data table", TextRole::Title).With(Grow(1.0F)),
-      Text("10,000 rows, 100 columns", TextRole::Label),
+      Text("Subscriptions").Style({Font::System(23).WithWeight(FontWeight::SemiBold)}).With(Grow(1.0F)),
+      Text("10,000 accounts   /   100 columns", TextRole::Label).With(Foreground(UseTheme().colors.primary)),
     }.With(CrossAlign(CrossAxisAlignment::Center)),
-    Text("Double-click or double-tap a Name cell, or select it and press F2. Enter or Done saves. Esc cancels."),
+    Text("Double-click a company or press F2 to rename it. Enter saves your changes. Esc cancels."),
     DataTable({
         .rows = Rows(sort_value.direction == DataTableSortDirection::Descending),
         .columns = Columns(std::make_shared<const Names>(name_values)),
-        .row_height = 36.0F,
+        .row_height = 46.0F,
         .frozen_column_count = 2,
         .sort = sort_value,
         .selected_cell = selected,
@@ -118,13 +169,11 @@ std::vector<DataTableColumn> Columns(std::shared_ptr<const Names> names) {
           names.Update([&edit](Names& current) { current.insert_or_assign(edit.cell_id.row_id, edit.text); });
         })
         .With(Grow(1.0F), Border{.color = UseTheme().colors.surface_container_highest}),
-  }.With(Padding(16.0F), Spacing(10.0F), CrossAlign(CrossAxisAlignment::Stretch));
+  }.With(Padding(20.0F), Spacing(12.0F), CrossAlign(CrossAxisAlignment::Stretch), Background(UseTheme().colors.background));
 }
 
 View App() {
-  return MaterialTheme {
-    Preview(),
-  };
+  return Preview();
 }
 
 } // namespace
@@ -134,7 +183,7 @@ const Application application{
     {
         .window = {
             .title = "DataTable Preview",
-            .initial_size = {900.0F, 560.0F},
+            .initial_size = {910.0F, 564.0F},
         },
     }
 };
