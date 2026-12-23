@@ -527,7 +527,7 @@ View BodyCell(std::shared_ptr<const TableContext> table, CellPosition position,
       .Controller(Axis::Vertical, vertical)
       .With(
           Focusable{}, focus, Background(table->colors.surface),
-          ScrollPhysics{.overscroll_enabled = false}, ScrollBar()
+          ScrollPhysics{.overscroll = OverscrollMode::Disabled}, ScrollBar()
       )
       .On<ViewEvents::FocusChanged>([table](bool focused) {
         if (focused && !table->active->has_value() && table->geometry->row_count > 0 &&
