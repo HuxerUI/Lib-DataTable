@@ -168,7 +168,7 @@ std::vector<DataTableColumn> Columns(std::shared_ptr<const Names> names) {
         .On<DataTableEvents::EditSubmitted>([names](const DataTableEditRequest& edit) {
           names.Update([&edit](Names& current) { current.insert_or_assign(edit.cell_id.row_id, edit.text); });
         })
-        .With(Grow(1.0F), Border{.color = UseTheme().colors.surface_container_highest}),
+        .With(Grow(1.0F), Border(UseTheme().colors.surface_container_highest)),
   }.With(Padding(20.0F), Spacing(12.0F), CrossAlign(CrossAxisAlignment::Stretch), Background(UseTheme().colors.background));
 }
 

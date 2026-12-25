@@ -15,7 +15,7 @@ id        = "org.huxerui.datatable"
 namespace = "huxerui"
 
 [dependencies]
-huxerui.huxerui = "0.9.0"
+huxerui.huxerui = "0.9.5"
 
 [targets.huxerui_datatable]
 kind = "lib"
