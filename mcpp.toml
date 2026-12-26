@@ -1,7 +1,7 @@
 [package]
 namespace   = "huxerui"
 name        = "datatable"
-version     = "0.1.0"
+version     = "0.1.1"
 standard    = "c++23"
 description = "Virtualized data table component with sorting, selection, and inline editing for HuxerUI"
 license     = "MIT"
